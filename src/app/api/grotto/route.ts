@@ -1,8 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { isWithinGrottoHours } from "@/lib/forecast/grotto-hours";
+import { isSeasonClosed, isWithinGrottoHours } from "@/lib/forecast/grotto-hours";
 import type { GrottoLive } from "@/lib/forecast/types";
 import { fetchGrottoStatus } from "@/lib/sources/grotto";
-import { readLatestReading } from "@/lib/store/grotto-log";
+import { readReadings } from "@/lib/store/grotto-log";
 
 /** Dynamic for the same reason as /api/forecast: Next's ISR cache serves stale
  *  entries for up to a year, so the CDN header has to be the thing that bounds
@@ -12,6 +12,9 @@ export const dynamic = "force-dynamic";
 /** How far back a stored reading still counts as "now". The recorder writes
  *  every 10 min, so anything older than this means it has stopped. */
 const FRESH_WINDOW_MS = 45 * 60_000;
+/** Far enough back to span a night and a missed morning when looking for the
+ *  boatmen's last definitive call. */
+const LAST_CALL_WINDOW_MS = 3 * 86_400_000;
 
 export async function GET(req: NextRequest) {
   if (new URL(req.url).search) {
@@ -21,7 +24,10 @@ export async function GET(req: NextRequest) {
   // Reading the recorder's row instead of scraping is what keeps this endpoint
   // and the timeline from describing the same cave differently.
   const now = Date.now();
-  const recorded = await readLatestReading(now - FRESH_WINDOW_MS, now);
+  const readings = await readReadings(now - LAST_CALL_WINDOW_MS, now);
+  const newest = readings.at(-1);
+  const recorded = newest && newest.t >= now - FRESH_WINDOW_MS ? newest : null;
+  const seasonClosed = isSeasonClosed(readings, now);
 
   const live: GrottoLive = recorded
     ? {
@@ -29,13 +35,14 @@ export async function GET(req: NextRequest) {
         sources: [],
         conflict: recorded.conflict ?? false,
         checkedAt: recorded.t,
+        seasonClosed,
       }
     : isWithinGrottoHours(now)
       ? // Fallback so a deployment without a configured store still works.
-        await fetchGrottoStatus()
+        { ...(await fetchGrottoStatus()), seasonClosed }
       : // Shut for the day: the card renders off-hours from the clock regardless,
         // so a scrape here spends someone else's bandwidth on an unread value.
-        { status: "unknown", sources: [], conflict: false, checkedAt: now };
+        { status: "unknown", sources: [], conflict: false, checkedAt: now, seasonClosed };
 
   return NextResponse.json(live, {
     headers: {

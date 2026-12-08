@@ -72,24 +72,6 @@ export async function recordReading(reading: GrottoReading): Promise<void> {
   await pipeline([["ZADD", KEY, reading.t, memberOf(reading)]]);
 }
 
-/** Newest reading in [fromMs, toMs], or null. The live chip and the timeline
- *  both read it, so they cannot disagree. */
-export async function readLatestReading(
-  fromMs: number,
-  toMs: number,
-): Promise<GrottoReading | null> {
-  if (!isStoreConfigured()) return null;
-  try {
-    const [members] = (await pipeline([
-      ["ZREVRANGEBYSCORE", KEY, toMs, fromMs, "LIMIT", 0, 1],
-    ])) as [string[]];
-    const newest = members?.[0];
-    return newest ? parseMember(newest) : null;
-  } catch {
-    return null;
-  }
-}
-
 /** Read readings in [fromMs, toMs], oldest first. Resilient: returns [] on any
  *  problem so the history route never breaks because of the store. */
 export async function readReadings(fromMs: number, toMs: number): Promise<GrottoReading[]> {

@@ -4,6 +4,7 @@ import {
   capriParts,
   closeHourForMonth,
   grottoPollDelayMs,
+  isSeasonClosed,
   isWithinGrottoHours,
 } from "./grotto-hours";
 
@@ -95,5 +96,20 @@ describe("grottoPollDelayMs", () => {
   // layer, or readings are recorded that nobody is shown.
   it("asks at least as often as the recorder writes", () => {
     expect(REFRESH.liveIntervalMs).toBeLessThanOrEqual(10 * 60_000);
+  });
+});
+
+describe("isSeasonClosed", () => {
+  const at = (iso: string, status: "open" | "closed" | "unknown") => ({ t: Date.parse(iso), status });
+  const dec = Date.parse("2026-12-07T09:00:00Z");
+
+  it("holds in winter while the last definitive call is closed, past a stray unknown", () => {
+    expect(isSeasonClosed([at("2026-12-06T10:00:00Z", "closed"), at("2026-12-06T10:10:00Z", "unknown")], dec, TZ)).toBe(true);
+  });
+  it("lifts on a recorded open, and never applies outside winter or without a call", () => {
+    expect(isSeasonClosed([at("2026-12-06T10:00:00Z", "closed"), at("2026-12-06T10:10:00Z", "open")], dec, TZ)).toBe(false);
+    expect(isSeasonClosed([at("2026-10-20T10:00:00Z", "closed")], Date.parse("2026-10-21T09:00:00Z"), TZ)).toBe(false);
+    expect(isSeasonClosed([at("2026-12-06T10:00:00Z", "unknown")], dec, TZ)).toBe(false);
+    expect(isSeasonClosed([], dec, TZ)).toBe(false);
   });
 });

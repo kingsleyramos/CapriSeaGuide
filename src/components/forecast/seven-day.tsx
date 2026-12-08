@@ -24,8 +24,18 @@ function SlotVerdictChip({ verdict, prefix }: { verdict: VerdictView; prefix: st
   );
 }
 
-function DayRow({ day, now, timezone }: { day: DayForecast; now: Date; timezone: string }) {
-  const row = buildDayRow(day, now, timezone);
+function DayRow({
+  day,
+  now,
+  timezone,
+  season,
+}: {
+  day: DayForecast;
+  now: Date;
+  timezone: string;
+  season: boolean;
+}) {
+  const row = buildDayRow(day, now, timezone, season);
   if (!row) return null;
   const s = COPY.sevenDay;
 
@@ -108,10 +118,13 @@ export function SevenDay({
   days,
   now,
   timezone,
+  season = false,
 }: {
   days: DayForecast[];
   now: Date;
   timezone: string;
+  /** The winter shutdown (isSeasonClosed). */
+  season?: boolean;
 }) {
   const s = COPY.sevenDay;
   return (
@@ -121,7 +134,7 @@ export function SevenDay({
         <div className="text-[13px] font-medium text-ink-soft">{s.subtitle}</div>
       </div>
       {days.map((day) => (
-        <DayRow key={day.date} day={day} now={now} timezone={timezone} />
+        <DayRow key={day.date} day={day} now={now} timezone={timezone} season={season} />
       ))}
     </Card>
   );

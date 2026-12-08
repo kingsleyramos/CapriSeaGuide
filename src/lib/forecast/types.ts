@@ -136,6 +136,8 @@ export interface GrottoLive {
   /** True when readable sources disagreed. */
   conflict: boolean;
   checkedAt: number;
+  /** In the winter shutdown (see isSeasonClosed); absent without a store. */
+  seasonClosed?: boolean;
 }
 
 /** One recorded live-status reading (the recorder appends these every poll). */

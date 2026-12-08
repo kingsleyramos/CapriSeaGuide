@@ -77,6 +77,10 @@ The grotto folds three things into one card:
 
 - **Live status** — open / closed / outside-hours, cross-checked across the
   boatmen's own feed and capri.net (they can disagree; the card says so).
+  From November to March, while the boatmen's last call is "closed", the card
+  reads **Closed for winter** and the forecast cards show the grotto as closed
+  rather than a chance, with the verdict chips following the boat tour alone
+  (`isSeasonClosed`). A recorded "open" lifts it at once.
 - **Today's timeline** — a bar for the current opening day. The part of the day
   that has already happened is drawn solid from the recorded calls ("reported as
   of HH:MM"); the rest of the day is a pale forecast (**expected open** or
@@ -215,12 +219,17 @@ one constant here chosen with the October days in view.
 anyway: 16 Sep and 19 Sep among others. Nothing in any feed here separates those from
 the days around them. The floor is the honest statement of that, not a fix for it.
 
-**Winter is untested.** Everything above is August to October. From November to
-February capri.net replaces its banner with static text saying the cave is "generally
-closed", so it reads `unknown` then. The boatmen's own feed is the primary source so
-that recording carries on through winter, if they keep updating it. The card carries
-a standing note from November to March until those months have been checked. Expect
-the floor and the spring-tide lean to need revisiting once they are in.
+**Winter is not scored.** Everything above is August to October. The boatmen's feed
+last changed at 10:44 on 29 Oct 2026, to "closed", and has not moved since: calm days
+such as 6 Nov, 8–9 Nov and 3–4 Dec all read shut. capri.com says the signal runs from
+March to late October and the cave is "generally closed" from November to March. So a
+winter reading is the season, not a daily call, and the backtest leaves winter months
+out; scoring them would count every frozen day as a caught closure. The last weather
+calls before the freeze (29–31 Oct) agree with the model. capri.net swaps its banner
+for static winter text, but both banner wordings stay in its translation table, which
+the parser now skips (it had been reading "open" all winter, which is why the card
+said the sources disagreed). The card keeps a standing note for winter days that are
+not in the shutdown.
 
 **Opening hours.** The Ministry of Culture lists April–October 09:00–18:00;
 capri.net lists 09:00–16:00 for April–May and 09:00–15:00 for October.

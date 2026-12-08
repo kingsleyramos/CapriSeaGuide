@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import { GROTTO_FORECAST, LOCATION, SOURCES } from "@/config/tuning";
 import { MARINE_HOURLY, WEATHER_HOURLY, normalize } from "@/lib/sources/open-meteo";
 import { buildHours } from "./aggregate";
-import { capriParts } from "./grotto-hours";
+import { capriParts, isWinterMonth } from "./grotto-hours";
 import { mean } from "./math";
 
 const LEADS = [0, 1, 2, 3, 4, 5, 6];
@@ -72,13 +72,17 @@ describe.runIf(process.env.npm_lifecycle_event === "backtest")("grotto model vs 
   it("beats a constant at short leads", { timeout: 120_000 }, async () => {
     loadEnvFiles();
     const { readReadings } = await import("@/lib/store/grotto-log");
-    const readings = (await readReadings(0, Date.now())).filter((r) => r.status !== "unknown");
+    // The boatmen stop updating their feed for the winter (see the README), so a
+    // winter reading is the season, not a call on the sea.
+    const readings = (await readReadings(0, Date.now())).filter(
+      (r) => r.status !== "unknown" && !isWinterMonth(capriParts(r.t).month),
+    );
     expect(readings.length, "no readings: is the store configured?").toBeGreaterThan(0);
 
     const window = {
       timezone: LOCATION.timezone,
       start_date: capriParts(readings[0].t).date,
-      end_date: capriParts(Date.now()).date,
+      end_date: capriParts(readings[readings.length - 1].t).date,
     };
     const [marine, weather] = await Promise.all([
       archive("https://marine-api.open-meteo.com/v1/marine", {

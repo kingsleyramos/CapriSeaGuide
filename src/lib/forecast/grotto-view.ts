@@ -26,6 +26,7 @@ export function buildGrottoView({
   now,
   timezone = LOCATION.timezone,
   forecastGrottoProb,
+  season = false,
 }: {
   /** The boatmen's daily verdict. */
   verdict: GrottoStatus;
@@ -34,9 +35,16 @@ export function buildGrottoView({
   timezone?: string;
   /** Our modeled grotto closure probability for the current hour (0-1). */
   forecastGrottoProb: number;
+  /** The winter shutdown (isSeasonClosed). */
+  season?: boolean;
 }): GrottoView {
   const c = COPY.grottoBar;
   const { minute } = capriParts(now, timezone);
+
+  // Ahead of off-hours too: at 20:00 in December, "opens again tomorrow" is wrong.
+  if (season) {
+    return { label: c.seasonLabel, tone: "closed", line: c.line.seasonClosed };
+  }
 
   // Outside opening hours: closed because it is off-hours, regardless of the
   // day's weather verdict. This is the truthful state at, say, 9pm.
@@ -66,9 +74,14 @@ export function buildGrottoView({
   };
 }
 
-/** A standing caution for the months the model has no recorded days from. */
-export const grottoSeasonNote = (now: Date, timezone: string = LOCATION.timezone): string | null =>
-  isWinterMonth(capriParts(now, timezone).month) ? COPY.grottoBar.winterNote : null;
+/** A standing caution for the months the model has no recorded days from.
+ *  Dropped during the shutdown, when no forecast is shown to caution about. */
+export const grottoSeasonNote = (
+  now: Date,
+  timezone: string = LOCATION.timezone,
+  season = false,
+): string | null =>
+  !season && isWinterMonth(capriParts(now, timezone).month) ? COPY.grottoBar.winterNote : null;
 
 /* ------------------------------------- grotto timeline (today bar + history) */
 
