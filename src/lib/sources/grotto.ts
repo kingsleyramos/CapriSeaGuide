@@ -8,7 +8,7 @@
  *
  * The boatmen's own feed, behind the widget on motoscafisticapri.com, is the
  * primary. capri.net mirrors it, but replaces its banner with static text from
- * November to February and then reads "unknown".
+ * November to March and then reads "unknown".
  */
 
 import type { GrottoLive } from "@/lib/forecast/types";
@@ -34,13 +34,15 @@ const flatten = (html: string) =>
     .toLowerCase();
 
 /**
- * capri.net. The live "closed" banner is authoritative when present.
- * The "can be visited today" phrase also lives in a script template that is
- * always present, so it only means "open" when the closed banner is absent (or
- * appears after it).
+ * capri.net. Both banner wordings also ship in the page's translation table
+ * (`"openTitle":"…"`, `"closedTitle":"…"`), every day of the year, so those are
+ * dropped first; only a rendered banner counts. In winter the banner is
+ * replaced by static text and neither phrase is left.
  */
+const BANNER_TEMPLATES = /\\?"(?:openTitle|closedTitle)\\?"\s*:\s*\\?"[^"\\]*/g;
+
 export function parseCapriNet(html: string): Status {
-  const t = flatten(html);
+  const t = flatten(html.replace(BANNER_TEMPLATES, ""));
   const closedAt = t.indexOf("grotto is closed at the moment");
   const openAt = t.indexOf("grotto can be visited today");
   if (closedAt >= 0 && (openAt < 0 || closedAt < openAt)) return "closed";

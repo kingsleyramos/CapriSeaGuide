@@ -8,7 +8,7 @@ import {
   modeledSegments,
   type ReportedStatus,
 } from "@/lib/forecast/grotto-actual";
-import { capriParts, closeHourForMonth } from "@/lib/forecast/grotto-hours";
+import { capriParts, closeHourForMonth, isSeasonClosed } from "@/lib/forecast/grotto-hours";
 import type {
   BarSegment,
   HistoryDayPayload,
@@ -133,15 +133,17 @@ export async function GET(req: Request) {
       }
     }
     // An observation outranks a forecast, so a reported closure caps the rest of
-    // the day. Capped rather than forced closed, because it can genuinely reopen.
-    const reportedClosedNow = reportedBar.at(-1)?.tone === "closed";
+    // the day, and the winter shutdown caps tomorrow's too. Capped rather than
+    // forced closed, because it can genuinely reopen.
+    const holdClosed =
+      reportedBar.at(-1)?.tone === "closed" || isSeasonClosed(readings, now, tz);
     const forecastBar: BarSegment[] = modeledSegments(oddsOf(liveDate), liveDate, {
       fromMin: reportedMin ?? openMin,
       last: lastCall,
     }).map((s) => ({
       startMin: s.startMin,
       endMin: s.endMin,
-      tone: reportedClosedNow && s.tone === "expectedOpen" ? "possibleClosure" : s.tone,
+      tone: holdClosed && s.tone === "expectedOpen" ? "possibleClosure" : s.tone,
       label: null,
     }));
     const liveBar = [...reportedBar, ...forecastBar];

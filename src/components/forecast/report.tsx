@@ -45,8 +45,9 @@ export function Report({ initialReport, serverNow }: ReportProps) {
   // ./skeletons reserve the exact space, which is what keeps the swaps from
   // shifting the layout.
   const ready = usable(report);
+  const season = !!live?.seasonClosed;
   const nowView = ready
-    ? buildNowView(report.hours, report.fetchedAt, now, report.timezone, live?.status)
+    ? buildNowView(report.hours, report.fetchedAt, now, report.timezone, live?.status, season)
     : null;
 
   // The chip also waits for the forecast: its unknown-verdict line quotes our
@@ -58,6 +59,7 @@ export function Report({ initialReport, serverNow }: ReportProps) {
     now,
     timezone: report?.timezone,
     forecastGrottoProb: nowView?.grottoProbNow ?? 0,
+    season,
   });
   const timeline = history ? buildGrottoTimeline(history) : null;
 
@@ -66,17 +68,23 @@ export function Report({ initialReport, serverNow }: ReportProps) {
       {nowView ? <NowCard now={nowView} /> : <NowCardSkeleton />}
       <GrottoStatus
         view={grottoView}
-        seasonNote={grottoSeasonNote(now, report?.timezone)}
+        seasonNote={grottoSeasonNote(now, report?.timezone, season)}
         timeline={timeline}
         liveSettled={grottoSettled}
         historySettled={historySettled}
       />
       {ready ? (
-        <TodayCards cards={buildTodayCards(report.days, report.hours, now, report.timezone)} />
+        <TodayCards
+          cards={buildTodayCards(report.days, report.hours, now, report.timezone, season)}
+        />
       ) : (
         <TodayCardsSkeleton />
       )}
-      {ready ? <SevenDay days={report.days} now={now} timezone={report.timezone} /> : <SevenDaySkeleton />}
+      {ready ? (
+        <SevenDay days={report.days} now={now} timezone={report.timezone} season={season} />
+      ) : (
+        <SevenDaySkeleton />
+      )}
       <Methodology updatedLine={nowView?.updatedLine} />
     </div>
   );

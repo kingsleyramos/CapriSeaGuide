@@ -93,13 +93,17 @@ export function computeProbs(h: ProbInputs): Record<ActivityKey, number> {
   return out;
 }
 
-/** Weighted headline probability that drives the verdict chip. */
-export function headProb(p: Record<ActivityKey, number>): number {
+/** Weighted headline probability that drives the verdict chip. `without` drops
+ *  a plan that is off the table and spreads its weight over the rest. */
+export function headProb(p: Record<ActivityKey, number>, without?: ActivityKey): number {
   let sum = 0;
+  let total = 0;
   for (const [key, weight] of Object.entries(HEAD_WEIGHTS)) {
+    if (key === without) continue;
     sum += (p[key as ActivityKey] ?? 0) * (weight ?? 0);
+    total += weight ?? 0;
   }
-  return sum;
+  return without ? sum / total : sum;
 }
 
 const bandTone = <T,>(bands: { max: number; tone: T }[], value: number): T =>

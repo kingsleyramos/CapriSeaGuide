@@ -66,10 +66,17 @@ describe("parseCapriNet()", () => {
   it("reads the live closed banner", () => {
     expect(parseCapriNet("<p>The grotto is closed at the moment until…</p>")).toBe("closed");
   });
-  it("reads open when only the visit template is present", () => {
-    expect(
-      parseCapriNet('<script>openTitle:"The grotto can be visited today, {d}"</script>'),
-    ).toBe("open");
+  it("reads the rendered open banner", () => {
+    expect(parseCapriNet("<h2>The grotto can be visited today, 14 September</h2>")).toBe("open");
+  });
+  it("ignores the banner wordings in the translation table", () => {
+    // As served in December 2026: both templates in escaped JSON, the winter text rendered.
+    const page =
+      "<p>During the winter season from November through March, the Blue Grotto is generally closed</p>" +
+      '<script>self.__next_f.push([1,"{\\"BlueGrottoStatus\\":{\\"openTitle\\":\\"The grotto can be visited today, {todayDate} (Unless weather conditions change)\\",' +
+      '\\"closedTitle\\":\\"The grotto is closed at the moment until the weather conditions change\\"}}"])</script>';
+    expect(parseCapriNet(page)).toBe("unknown");
+    expect(parseCapriNet(`<p>The grotto is closed at the moment</p>${page}`)).toBe("closed");
   });
   it("the closed banner wins even when the open template also appears", () => {
     expect(

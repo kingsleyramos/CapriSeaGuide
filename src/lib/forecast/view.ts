@@ -28,6 +28,7 @@ import { buildSlot } from "./aggregate";
 import { compass, pct } from "./math";
 import {
   confidenceTone,
+  headProb,
   isFarLead,
   nowTintTone,
   patternBand,
@@ -86,9 +87,11 @@ const northWind = (s: Slot) => s.north >= GROTTO.northWind.mid;
 const springTide = (s: Slot) => s.springTide >= GROTTO.springTide.mid;
 
 /** The plain-language sea summary for a slot. `reportedClosed` applies only to
- *  the live slot: a future slot has nothing observed to contradict it. */
-export const sailorLine = (s: Slot, reportedClosed = false) =>
-  COPY.sailorLine({
+ *  the live slot: a future slot has nothing observed to contradict it. `season`
+ *  is the winter shutdown (isSeasonClosed), which settles the grotto for every
+ *  slot shown. */
+export const sailorLine = (s: Slot, reportedClosed = false, season = false) =>
+  season ? COPY.seasonLine(s.p.tour) : COPY.sailorLine({
     grotto: s.p.grotto,
     tour: s.p.tour,
     northerly: seaFrom(s, NORTHERLY_SAILOR),
@@ -102,9 +105,19 @@ export const verdictView = (head: number): VerdictView => {
   return { tone, label: COPY.verdictLabel[tone] };
 };
 
+/** The headline for a slot. With the grotto shut for the season it is not a
+ *  plan anyone can make, so the chips follow the rest. */
+const headOf = (s: Slot, season: boolean) => (season ? headProb(s.p, "grotto") : s.head);
+
 /** Verdict for a possibly-empty slot; renders a dash when there's no data. */
-export const verdictOrDash = (slot: Slot | null): VerdictView =>
-  slot ? verdictView(slot.head) : { tone: "none", label: "—" };
+export const verdictOrDash = (slot: Slot | null, season = false): VerdictView =>
+  slot ? verdictView(headOf(slot, season)) : { tone: "none", label: "—" };
+
+/** The grotto's odds, or "Closed" through the winter shutdown. */
+const grottoOdds = (p: number, season: boolean) =>
+  season
+    ? { pct: COPY.grottoSeasonPill, tone: "high" as const }
+    : { pct: pct(p), tone: pillTone(p) };
 
 export const confidenceView = (slot: Slot, lead: number): ConfidenceView => {
   const tone = confidenceTone(slot.conf);
@@ -164,6 +177,7 @@ export function buildNowView(
   /** The boatmen's reported status, when there is one. Only the live card takes
    *  it: an observation can contradict today's forecast, not next Friday's. */
   reportedStatus?: "open" | "closed" | "unknown",
+  season = false,
 ): NowView {
   const cur = pickCurrentHour(hours, now, timezone);
   const slot = buildSlot([cur], 0)!;
@@ -190,10 +204,14 @@ export function buildNowView(
     ` · ${fmtTime(now, timezone)} ${c.inCapriSuffix}`;
 
   return {
-    verdict: verdictView(slot.head),
+    verdict: verdictView(headOf(slot, season)),
     grottoProbNow: cur.probs.grotto,
-    tint: nowTintTone(slot.head),
-    headline: sailorLine(slot, reportedStatus === "closed" && isWithinGrottoHours(now, timezone)),
+    tint: nowTintTone(headOf(slot, season)),
+    headline: sailorLine(
+      slot,
+      reportedStatus === "closed" && isWithinGrottoHours(now, timezone),
+      season,
+    ),
     pattern: COPY.patternLine({ band: patternBand(cur.dp), pressHpa: cur.press }),
     updatedLine,
     capriNowLine,
@@ -203,7 +221,10 @@ export function buildNowView(
       { label: c.statLabels.period, value: `${Math.round(cur.per)} s` },
       { label: c.statLabels.wind, value: `${Math.round(cur.wind)} kt ${compass(cur.dir)}` },
       { label: c.statLabels.gusts, value: `${Math.round(cur.gust)} kt` },
-      { label: c.statLabels.grotto, value: `${pct(cur.probs.grotto)} ${c.grottoChanceClosed}` },
+      {
+        label: c.statLabels.grotto,
+        value: season ? c.grottoSeasonClosed : `${pct(cur.probs.grotto)} ${c.grottoChanceClosed}`,
+      },
     ],
   };
 }
@@ -273,6 +294,7 @@ export function buildTodayCards(
   hours: CompactHour[],
   now: Date,
   timezone: string = LOCATION.timezone,
+  season = false,
 ): TodayCardView[] {
   const picked = pickTodayCardsDay(days, now, timezone);
   if (!picked) return [];
@@ -292,16 +314,17 @@ export function buildTodayCards(
       key: def.key,
       title: def.title,
       sub: def.sub,
-      verdict: verdictView(slot.head),
-      line: sailorLine(slot),
+      verdict: verdictView(headOf(slot, season)),
+      line: sailorLine(slot, false, season),
       confidence: confidenceView(slot, today.lead),
       top: TODAY_TOP_ACTIVITIES.map((key) => ({
         key,
         name: COPY.today.topActivityLabels[key],
-        pct: pct(slot.p[key]),
-        tone: pillTone(slot.p[key]),
+        ...(key === "grotto"
+          ? grottoOdds(slot.p[key], season)
+          : { pct: pct(slot.p[key]), tone: pillTone(slot.p[key]) }),
       })),
-      hourly: hourlyOdds(hours, today.date, SLOT_HOURS[def.key], today.lead),
+      hourly: season ? null : hourlyOdds(hours, today.date, SLOT_HOURS[def.key], today.lead),
     });
   }
   return cards;
@@ -348,14 +371,12 @@ const dayLabel = (date: string, now: Date, timezone: string) => {
   return full;
 };
 
-const trend = (day: DayForecast) => {
-  const { morning, afternoon } = day;
-  if (morning && afternoon && afternoon.head > morning.head + SLOT_DELTA_NOTE) {
-    return "worse" as const;
-  }
-  if (morning && afternoon && morning.head > afternoon.head + SLOT_DELTA_NOTE) {
-    return "better" as const;
-  }
+const trend = (day: DayForecast, season: boolean) => {
+  if (!day.morning || !day.afternoon) return null;
+  const am = headOf(day.morning, season);
+  const pm = headOf(day.afternoon, season);
+  if (pm > am + SLOT_DELTA_NOTE) return "worse" as const;
+  if (am > pm + SLOT_DELTA_NOTE) return "better" as const;
   return null;
 };
 
@@ -363,6 +384,7 @@ export function buildDayRow(
   day: DayForecast,
   now: Date,
   timezone: string = LOCATION.timezone,
+  season = false,
 ): DayRowView | null {
   // A day with hours but none in the AM/PM windows has no summary to build.
   // Open-Meteo returns full local days so this is defensive, not expected.
@@ -375,18 +397,28 @@ export function buildDayRow(
   return {
     date: day.date,
     label: dayLabel(day.date, now, timezone),
-    line: sailorLine(s) + COPY.slotTrendNote(trend(day)),
+    line: sailorLine(s, false, season) + COPY.slotTrendNote(trend(day, season)),
     confidence: confidenceView(s, day.lead),
-    morning: verdictOrDash(day.morning),
-    afternoon: verdictOrDash(day.afternoon),
-    activities: ACTIVITIES.map((a) => ({
-      key: a.key,
-      name: a.name,
-      morningPct: day.morning ? pct(day.morning.p[a.key]) : "—",
-      afternoonPct: day.afternoon ? pct(day.afternoon.p[a.key]) : "—",
-      morningTone: day.morning ? pillTone(day.morning.p[a.key]) : "none",
-      afternoonTone: day.afternoon ? pillTone(day.afternoon.p[a.key]) : "none",
-    })),
+    morning: verdictOrDash(day.morning, season),
+    afternoon: verdictOrDash(day.afternoon, season),
+    activities: ACTIVITIES.map((a) => {
+      const odds = (slot: Slot | null) =>
+        !slot
+          ? { pct: "—", tone: "none" as const }
+          : a.key === "grotto"
+            ? grottoOdds(slot.p[a.key], season)
+            : { pct: pct(slot.p[a.key]), tone: pillTone(slot.p[a.key]) };
+      const am = odds(day.morning);
+      const pm = odds(day.afternoon);
+      return {
+        key: a.key,
+        name: a.name,
+        morningPct: am.pct,
+        afternoonPct: pm.pct,
+        morningTone: am.tone,
+        afternoonTone: pm.tone,
+      };
+    }),
     numbers: [
       { label: L.waves, value: pair((x) => `${x.wave.toFixed(1)} m`) },
       { label: L.swell, value: pair((x) => `${x.swell.toFixed(1)} m`) },

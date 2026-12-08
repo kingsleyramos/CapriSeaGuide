@@ -114,6 +114,7 @@ export const COPY = {
       grotto: "Blue Grotto",
     },
     grottoChanceClosed: "chance closed",
+    grottoSeasonClosed: "closed for winter",
   },
 
   grottoBar: {
@@ -127,6 +128,7 @@ export const COPY = {
       offHours: "Closed",
       unknown: "Unknown",
     } satisfies Record<GrottoDisplayTone, string>,
+    seasonLabel: "Closed for winter",
     line: {
       open: "The grotto can be visited today, weather permitting. The boatmen make the final call at the cave.",
       // No cause: the source publishes "closed", never a reason for it.
@@ -134,6 +136,8 @@ export const COPY = {
       offHoursBeforeOpen: "Outside opening hours. Opens around 09:00.",
       offHoursAfterClose: "Closed for the day. Opens again tomorrow around 09:00.",
       unknown: "The live report couldn't be read right now.",
+      seasonClosed:
+        "Shut for the winter season. From November to March the boatmen open it only on the odd calm morning, so check at the port before you go.",
     },
     /** Shown when the live report is unreadable during opening hours. */
     fallback: (odds: string) =>
@@ -233,6 +237,15 @@ export const COPY = {
     medium: "Medium confidence",
     low: "Low confidence",
   } satisfies Record<ConfidenceTone, string>,
+
+  /** In place of the grotto's odds during the winter shutdown. */
+  grottoSeasonPill: "Closed",
+  /** The summary during the winter shutdown: the grotto is settled, so only the
+   *  boat trips are left to describe. */
+  seasonLine: (tour: number): string =>
+    tour > SUMMARY_THRESHOLDS.tourRough
+      ? "The Blue Grotto is closed for the winter, and the wind makes boat trips rough."
+      : "The Blue Grotto is closed for the winter. Boat trips around the island look fine.",
 
   /**
    * The plain-language sea summary ("sailor line"). This is the single set of
@@ -387,7 +400,8 @@ export const COPY = {
             .join(", ") +
           `, ${VERDICT_LABEL.off} (above). The figure weighs the Blue Grotto at ${asPct(
             HEAD_WEIGHTS.grotto ?? 0,
-          )} and a boat tour at ${asPct(HEAD_WEIGHTS.tour ?? 0)}, since those are the plans that break first.`,
+          )} and a boat tour at ${asPct(HEAD_WEIGHTS.tour ?? 0)}, since those are the plans that break first.` +
+          " From November to March, while the boatmen's last call is \"closed\", the grotto shows as closed for the winter instead of a chance, and the chips follow the boat tour alone.",
       },
       {
         lead: "The confidence line.",

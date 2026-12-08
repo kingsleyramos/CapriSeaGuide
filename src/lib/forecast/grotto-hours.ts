@@ -9,6 +9,7 @@
  */
 
 import { GROTTO_HOURS, LOCATION, REFRESH } from "@/config/tuning";
+import type { GrottoReading } from "./types";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -27,6 +28,22 @@ export function capriParts(at: Date | number, timezone: string = LOCATION.timezo
 
 export const isWinterMonth = (month: number): boolean =>
   !(GROTTO_HOURS.summerMonths as readonly number[]).includes(month);
+
+/**
+ * The winter shutdown: a winter month, and the boatmen's last definitive call
+ * was "closed". From November to March the cave is shut on all but the odd calm
+ * morning (capri.com), and the boatmen stop updating their feed, so a forecast
+ * then only implies a chance the cave does not have. A recorded "open" lifts it.
+ */
+export function isSeasonClosed(
+  readings: GrottoReading[],
+  now: Date | number,
+  timezone: string = LOCATION.timezone,
+): boolean {
+  if (!isWinterMonth(capriParts(now, timezone).month)) return false;
+  const last = readings.findLast((r) => r.status !== "unknown");
+  return last?.status === "closed";
+}
 
 /** Seasonal closing hour (24h decimal, e.g. 17.5) for a 0-indexed month. */
 export const closeHourForMonth = (month: number): number =>

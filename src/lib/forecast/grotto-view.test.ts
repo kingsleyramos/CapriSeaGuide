@@ -39,6 +39,14 @@ describe("buildGrottoView state model", () => {
     expect(v.line).toMatch(/40%/); // pct(0.4)
   });
 
+  it("names the winter shutdown at any hour", () => {
+    for (const iso of ["2026-12-07T10:00:00Z", "2026-12-07T19:00:00Z"]) {
+      const v = buildGrottoView({ ...base, verdict: "unknown", now: at(iso), season: true });
+      expect(v).toMatchObject({ tone: "closed", label: "Closed for winter" });
+    }
+    expect(grottoSeasonNote(at("2026-12-07T10:00:00Z"), TZ, true)).toBeNull();
+  });
+
   it("surfaces a disagreement note when sources conflict", () => {
     const v = buildGrottoView({ ...base, conflict: true, verdict: "open", now: at("2026-08-04T10:00:00Z") });
     expect(v.line).toMatch(/disagree/);
